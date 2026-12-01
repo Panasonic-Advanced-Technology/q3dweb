@@ -313,6 +313,31 @@ describe('Viewer settings panel', () => {
     alphaInput.value = '1.0';
     alphaInput.onchange?.(new Event('change'));
   });
+
+  it('invalidates ChunkedCloudItem cache on measurement/scene requestRender without resetting progressive refinement', async () => {
+    const { ChunkedCloudItem } = await import('../src/items/ChunkedCloudItem');
+    const cloud = new ChunkedCloudItem();
+    v.addItem('cloud', cloud);
+
+    const invalidateSpy = vi.spyOn(cloud, 'invalidateCache');
+    const renderBackendSpy = vi.spyOn(cloud, 'renderWithBackend').mockReturnValue(true);
+    const needsRefineSpy = vi.spyOn(cloud, 'needsRefinement').mockReturnValue(true);
+
+    // Progressive refinement continuation inside render() must NOT invalidate cache
+    v.render();
+    expect(renderBackendSpy).toHaveBeenCalledTimes(1);
+    expect(needsRefineSpy).toHaveBeenCalledTimes(1);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    // Measurement update (even while a refinement frame is already scheduled) MUST invalidate cache
+    v.selectedPoints.push(new THREE.Vector3(1, 2, 3));
+    v.updateMeasurementMarker();
+    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+
+    // Removing a measurement point also invalidates cache immediately
+    v.removeMeasurementPoint();
+    expect(invalidateSpy).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('viewer mode selector', () => {

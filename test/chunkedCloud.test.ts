@@ -383,7 +383,7 @@ describe('CloudShaderCache, AccumulationTarget, ChunkedCloudBackend & ChunkedClo
     backend.setValueQuantization(0, 255);
     const built = buildSpatialChunks(pos, val, rgb, 1024);
     for (const c of built.chunks) backend.addChunk(c, renderer);
-    backend.interactivePointBudget = 500;
+    backend.setInteractiveBudgetLocked(500);
     backend.refineBatchPoints = 1500;
 
     const snap = {
@@ -404,6 +404,25 @@ describe('CloudShaderCache, AccumulationTarget, ChunkedCloudBackend & ChunkedClo
     // Subsequent static frame uses cached blit
     backend.renderFrame(renderer, camera, snap, renderBase);
     expect(backend.getStats().mode).toBe('cached');
+
+    // Slow interactive frames must never jump a low budget upward to MIN_INTERACTIVE_BUDGET
+    const slowBackend = new ChunkedCloudBackend();
+    slowBackend.setValueQuantization(0, 255);
+    for (const c of buildSpatialChunks(pos, val, rgb, 1024).chunks) slowBackend.addChunk(c, renderer);
+    slowBackend.interactivePointBudget = 500;
+    let fakeNow = 0;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => {
+      fakeNow += 50;
+      return fakeNow;
+    });
+    try {
+      slowBackend.renderFrame(renderer, camera, snap, renderBase);
+      expect(slowBackend.getStats().mode).toBe('interactive');
+      expect(slowBackend.interactivePointBudget).toBeLessThanOrEqual(500);
+    } finally {
+      nowSpy.mockRestore();
+      slowBackend.dispose();
+    }
 
     // Raycast hits a point near (0, 0, 0)
     const raycaster = new THREE.Raycaster();

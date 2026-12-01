@@ -126,7 +126,7 @@ export class ChunkedCloudBackend {
     }
 
     setInteractiveBudgetLocked(budget: number): void {
-        this.interactivePointBudget = Math.max(100_000, Math.floor(budget));
+        this.interactivePointBudget = Math.max(1, Math.floor(budget));
         this.manualBudgetLock = true;
         this.invalidateCache();
     }
@@ -135,13 +135,15 @@ export class ChunkedCloudBackend {
         if (this.manualBudgetLock || frameMs <= 0) return;
         this.emaInteractiveFrameMs = this.emaInteractiveFrameMs * 0.8 + frameMs * 0.2;
         if (this.emaInteractiveFrameMs > 12.5) {
+            const floor = Math.min(this.interactivePointBudget, MIN_INTERACTIVE_BUDGET);
             this.interactivePointBudget = Math.max(
-                MIN_INTERACTIVE_BUDGET,
+                floor,
                 Math.floor(this.interactivePointBudget * 0.85),
             );
         } else if (this.emaInteractiveFrameMs < 5.5) {
+            const ceil = Math.max(this.interactivePointBudget, MAX_INTERACTIVE_BUDGET);
             this.interactivePointBudget = Math.min(
-                MAX_INTERACTIVE_BUDGET,
+                ceil,
                 Math.floor(this.interactivePointBudget * 1.12),
             );
         }
