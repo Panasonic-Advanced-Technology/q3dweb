@@ -364,6 +364,7 @@ export class Viewer {
         this.items[name] = object;
         this.scene.add(object);
         this.syncCloudItemViewport(object);
+        this.findChunkedCloudItem()?.invalidateCache();
         this.refreshSettingsItemList(name === 'cloud' ? 'cloud' : this.settingsItemSelect?.value);
     }
 
@@ -380,6 +381,7 @@ export class Viewer {
                 mats.forEach((m: any) => { if (typeof m.dispose === 'function') m.dispose(); });
             }
             delete this.items[name];
+            this.findChunkedCloudItem()?.invalidateCache();
             this.refreshSettingsItemList(sel === name ? '__main_win__' : sel);
         }
     }
@@ -396,6 +398,11 @@ export class Viewer {
     }
 
     requestRender() {
+        this.findChunkedCloudItem()?.invalidateCache();
+        this.scheduleRender();
+    }
+
+    private scheduleRender() {
         if (!this.renderRequested) { this.renderRequested = true; requestAnimationFrame(this.boundRender); }
     }
 
@@ -441,7 +448,7 @@ export class Viewer {
                 this.renderer.render(this.scene, this.camera);
             });
             if (chunked.needsRefinement()) {
-                this.requestRender();
+                this.scheduleRender();
             }
             return;
         }
